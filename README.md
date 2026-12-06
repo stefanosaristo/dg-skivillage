@@ -11,8 +11,9 @@ Distributed Generation (DG) course project, M2 Smart Grids, Grenoble INP (Ense3)
 | What the brief asks (requirements R0-R19, constraints C1-C5) and who does what | `PLAN.md` |
 | Status, decisions D1-D7, known data, where each number comes from | `PROGRESS.md` |
 | The written report text for the chairlift drive + harmonics section (1B) | `REPORT_1B.md` |
-| The final deliverable, the group defence slides | `DG_Village_Group_C presentation.pptx.pdf` |
-| A complete finished report on the same brief (reference) | `Village_project_report_Group_2.pdf` |
+| **The current written report: final design, results, figures, conclusions** | `latest.pdf` (44 p., Group C, chapter map below) |
+| The group defence slides summarising it | `DG_Village_Group_C presentation.pptx.pdf` |
+| An OLD report on the same brief by other students, reference only, **not ours** | `Village_project_report_Group_2.pdf` |
 | Numbers behind harmonic, filter or transformer calculations | `calc/*.py` (docstrings explain each) |
 | Hourly load / temperature data | `Simulation_Homer/*.txt` |
 | Quick facts for the Yes/No exam, or to practise it | `MCQ_prep/cheatsheet.md`, `MCQ_prep/village_mcq.html` |
@@ -29,8 +30,9 @@ Distributed Generation (DG) course project, M2 Smart Grids, Grenoble INP (Ense3)
 ├── fady.md                            scratch note, irrelevant, ignore
 ├── BE-village-master-m2-smartgrid-26-27.pdf   the brief
 ├── SLD Mountain.jpeg                  early single-line diagram + line impedance hand calc
-├── DG_Village_Group_C presentation.pptx.pdf   final defence slides (33)
-├── Village_project_report_Group_2.pdf         full report (47 p.), same brief
+├── latest.pdf                         CURRENT report, Group C (44 p.): source of truth for final results
+├── DG_Village_Group_C presentation.pptx.pdf   defence slides (33)
+├── Village_project_report_Group_2.pdf         OLD report (47 p.) by other students, reference only
 ├── calc/                              Python calculation scripts (standard library only)
 ├── MCQ_prep/                          exam preparation
 ├── Simulation_Homer/                  HOMER inputs, HOMER and course docs
@@ -81,11 +83,29 @@ Distributed Generation (DG) course project, M2 Smart Grids, Grenoble INP (Ense3)
 | `EMC_Standards_Harmonics_Uh.pdf` | 1 | EN 50160 extract: voltage harmonic limits (THD 8 %) |
 | `mv_design_guide.pdf` | 80 | Merlin Gerin MV design guide (architecture, protection, switchgear). Large: search, do not read whole |
 
+## Current report map (`latest.pdf`, 44 pages)
+
+Page numbers are **PDF pages**; the printed page numbers are 6 lower because of the front matter. It is the most up to date document: where it disagrees with `PLAN.md`, `PROGRESS.md` or `REPORT_1B.md` (working drafts), trust `latest.pdf`.
+
+| Chapter | PDF pages | Content |
+|---|---|---|
+| Introduction | 7-8 | Study area (0.1), methodology and tools (0.2) |
+| 1. The Village | 8-14 | Input data (1.1), configurations and single-line diagrams (1.2), load characteristics (1.3), transformers, lines, cables and map placement (1.4), voltage and harmonic compliance (1.5), connection costs (1.6) |
+| 2. The Ski Resort | 14-23 | Context (2.1), configurations (2.2), chairlift drive systems (2.3), subscribers and loads (2.4), transformers, lines and motors (2.5), voltage and harmonic compliance (2.6), grid connection and 20-year capitalised cost (2.7), distributed generation in village + resort (2.8) |
+| 3. The Eco-District | 23-33 | Site (3.1), load (3.2), solar and biomass (3.3), hydropower (3.4), HOMER modelling and results (3.5), grid-extension break-even distance (3.6), network design (3.7), compliance (3.8) |
+| 4. Protection | 33-34 | Protection scheme and final single-line diagram |
+| 5. Conclusions | 34-36 | Recommendation; references on p.36 |
+| Appendices | 37-44 | A (p.37), B (p.39, includes the chairlift drives table), C (p.41, includes break-even distance table), D (p.44) |
+
+The drive and harmonics work drafted in `REPORT_1B.md` corresponds to sections 2.3 and 2.6.
+
 ## Group presentation map (`DG_Village_Group_C presentation.pptx.pdf`, 33 slides)
 
 1-4 intro and method; 5-11 village (load, drivers, network, substation placement, transformers and cables, compliance and cost, protection); 12-19 ski resort (load, configurations, chairlift drives, harmonics, voltage and cables, protection, cost); 20 HOMER for village (hydro first, then PV); 21-29 eco-district (site, load, solar and biogas, hydro, stand-alone system, break-even distance to the grid, network, compliance, protection); 30-33 whole-network selectivity and closing.
 
 ## Key facts (verify in the source before relying on them)
+
+The network, chairlift 2 choice, 96.6 MVA and eight-substation facts below were checked against `latest.pdf`.
 
 - Source: 63/20 kV substation, Ssc = 300 MVA. Village node is 8 km away on a 20 kV overhead line, 150 mm2 Almelec ("Aster 148"), R = 0.224 ohm/km, X = 0.30 ohm/km. The resort is a further 4 km (the link must be replaced after an incident). Short-circuit power at the village 20 kV bus is about 96.6 MVA (see `SLD Mountain.jpeg`).
 - Economics: 20-year project life, 8 % discount rate.
@@ -97,6 +117,7 @@ Distributed Generation (DG) course project, M2 Smart Grids, Grenoble INP (Ense3)
 ## Notes for AI assistants
 
 - Prefer the `.md` files and `calc/` docstrings over PDFs. For a PDF, read only the pages named above.
+- For final results (sizing, costs, HOMER outcomes, protection), go to the relevant chapter of `latest.pdf` using the map above. Do not use `Village_project_report_Group_2.pdf` as a source for our design: it is an old report by other students on the same brief, and its numbers can differ.
 - `PROGRESS.md` section 7 records the source (file + page) of each design number. Use it to answer "where does X come from".
 - Some documents from the course site (transformer and line impedance sheets, ATV66 reference pages 90-91) are not in the repo; `PROGRESS.md` marks them missing.
 - The repo contains no code beyond the four scripts in `calc/`. The Python virtual environment (`.venv`) is deliberately not committed.
