@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Village MCQ Trainer</title>
+<style>
+  :root{
+    --bg:#f6f5f1; --fg:#1d1d1b; --muted:#66655f; --card:#ffffff; --line:#dedcd3;
+    --accent:#1f5fbf; --accent-fg:#ffffff;
+    --ok:#17703f; --okbg:#e3f3ea; --ko:#b0261b; --kobg:#fbe9e7; --blank:#7a5f00; --blankbg:#fff4cf;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#17171a; --fg:#ececea; --muted:#a2a19a; --card:#202024; --line:#34343a;
+      --accent:#6ea0ff; --accent-fg:#0d1526;
+      --ok:#62d391; --okbg:#173325; --ko:#ff8e82; --kobg:#3a1c19; --blank:#f2cf5b; --blankbg:#352d0f;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:0 16px 80px}
+  header{padding:24px 0 8px}
+  h1{font-size:1.5rem;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0}
+  .bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:16px}
+  .controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+  .controls label{font-size:.9rem;color:var(--muted)}
+  select,button{font:inherit}
+  select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+  .btn{padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+  .score{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:8px;font-size:.95rem}
+  .score b{font-variant-numeric:tabular-nums}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}
+  .tag{display:inline-block;font-size:.75rem;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin-bottom:8px}
+  .stem{font-weight:600;margin:0 0 10px}
+  .row{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;padding:8px 0;border-top:1px solid var(--line)}
+  .yn{display:flex;gap:6px}
+  .yn button{min-width:46px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+  .yn button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+  .yn button:disabled{cursor:default;opacity:.85}
+  .txt .lbl{font-weight:600;margin-right:6px;color:var(--muted)}
+  .res{grid-column:1 / -1;margin-top:2px;padding:8px 10px;border-radius:8px;font-size:.92rem}
+  .res.ok{background:var(--okbg);color:var(--fg);border-left:4px solid var(--ok)}
+  .res.ko{background:var(--kobg);color:var(--fg);border-left:4px solid var(--ko)}
+  .res.blank{background:var(--blankbg);color:var(--fg);border-left:4px solid var(--blank)}
+  .res strong{display:block;margin-bottom:2px}
+  .res.ok strong{color:var(--ok)} .res.ko strong{color:var(--ko)} .res.blank strong{color:var(--blank)}
+  .foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+  .qscore{font-weight:600}
+  table{border-collapse:collapse;width:100%;font-size:.92rem}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .hint{font-size:.88rem;color:var(--muted)}
+  .weak{color:var(--ko);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Village MCQ Trainer</h1>
+    <p class="sub">Yes / No on each statement. Click an active button again to leave it blank. Grading is per statement: right = +1, blank = 0, wrong = minus the penalty you pick.</p>
+  </header>
+
+  <div class="bar">
+    <div class="controls">
+      <label>Penalty per wrong answer
+        <select id="pen">
+          <option value="0">0</option>
+          <option value="0.25">-0.25</option>
+          <option value="0.5" selected>-0.5</option>
+          <option value="1">-1</option>
+        </select>
+      </label>
+      <label>Topic
+        <select id="topic"></select>
+      </label>
+      <button class="btn" id="shuffle">Shuffle order</button>
+      <button class="btn" id="reset">Reset all</button>
+    </div>
+    <div class="score" id="score"></div>
+  </div>
+
+  <div id="list"></div>
+
+  <section class="card" id="summary" hidden>
+    <h2 style="margin:0 0 8px;font-size:1.1rem">Results by topic (checked questions only)</h2>
+    <table id="stbl"></table>
+    <p class="hint" id="shint"></p>
+  </section>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// Question bank. Each item: [statement, correctAnswer(true = Yes), explanation]
+// ---------------------------------------------------------------------------
+var TOPICS = {
+  loads: "Loads & load curves",
+  motors: "Motors & drives",
+  harm: "Harmonics & power quality",
+  arch: "Network architecture & substations",
+  trafo: "Transformers",
+  lines: "Lines & short-circuit",
+  sw: "Switchgear & protection",
+  eco: "Economics & generation"
+};
+
+var DATA = [
+{ id:"q01", topic:"loads",
+  stem:"You analyse the hourly load curves of the village (one year, 8760 points, before the EV chargers).",
+  items:[
+  ["The village demand is strongly negatively correlated with the outdoor temperature.", true, "Electric heating. Computed from the provided files: correlation about -0.82 for the village (-0.64 for the resort)."],
+  ["The yearly peak occurs in winter and the summer demand is only a fraction of it.", true, "Monthly means are about 1100 kW in January and December versus about 200 kW in July."],
+  ["The simultaneity coefficient is the maximum power measured at the station divided by the sum of the subscribed powers.", true, "Definition given in the brief (p.4)."],
+  ["For a predominantly residential area, the simultaneity coefficient is typically between 0.6 and 0.8.", false, "0.25 to 0.45 for residential, 0.6 to 0.8 for industrial (brief p.4). The village: 1.61 MW peak / 4602 kVA subscribed is about 0.35."],
+  ["The load factor (average power / peak power) of the village is close to 1.", false, "It is about 0.36: a high peak against a low average, typical of heating plus tourism."],
+  ["The MV/LV transformers of the village can be sized on the plain sum of the subscribed kVA (4602 kVA).", false, "That would hugely oversize them. Size on the maximum simultaneous demand (subscribed kVA x simultaneity coefficient)."]
+  ]},
+
+{ id:"q02", topic:"loads",
+  stem:"Typical behaviour of the loads in the village and the resort.",
+  items:[
+  ["Resistive electric heating draws a power factor close to 1.", true, "No reactive power in a resistor."],
+  ["A loaded induction motor (sawmill, pumps, lifts) behaves as a capacitive load and makes the power factor of its feeder leading.", false, "It absorbs reactive power: lagging power factor of about 0.84 at rated load (Leroy-Somer catalogue, 75 to 110 kW 4-pole motors)."],
+  ["A cage induction motor started direct-on-line draws about its rated current at start.", false, "5 to 8 times the rated current (Id/In about 7.2 to 7.6 in the LS catalogue). That is why starting dips and soft-start devices matter."],
+  ["The water tower pump is a deferrable load: thanks to the stored water, pumping can be moved away from the demand peak.", true, "A storage-backed load can be shifted, which also helps the subscription and peak-penalty problem."],
+  ["Street lighting is a predictable, time-clock driven load that operates at night.", true, "Deterministic profile, easy to forecast."],
+  ["Capacitors at the sawmill LV bus increase the reactive current drawn through the MV line, so the voltage drop gets larger.", false, "They supply the reactive power locally: less reactive current upstream, so lower I, lower R.I^2 losses and lower X.I.sin(phi) drop."]
+  ]},
+
+{ id:"q03", topic:"motors",
+  stem:"Chairlift 1 (slip-ring motor, 75 kW) and chairlift 2 (variable speed drive, 100 kW).",
+  items:[
+  ["A 50 Hz induction motor with 4 poles turns at slightly less than 1500 rpm and with 8 poles at slightly less than 750 rpm.", true, "Synchronous speed = 60 f / p (p = pole pairs): 1500 rpm for 2 pairs, 750 rpm for 4 pairs, minus the slip."],
+  ["The slip-ring motor lets external rotor resistances be inserted at start: lower starting current and higher starting torque.", true, "That is the point of the wound rotor. The rotor resistance is shorted out as the speed rises."],
+  ["Started on a drive with a ramp, the motor still draws 5 to 8 times its rated current at start.", false, "The drive limits the current to the order of the rated current (ATV66: about 1.36 x its nominal current for 60 s). Direct-on-line start is the 5 to 8 x case."],
+  ["A lift is roughly a constant-torque load, so 100 kW at 1478 rpm needs a shaft torque of about 650 N.m.", true, "T = P / omega = 100000 / (2 pi 1478 / 60) = 646 N.m."],
+  ["A 90 kW motor (581 N.m rated) is fine for a continuous 100 kW because the drive can be oversized.", false, "The motor must supply the torque; a bigger drive does not add shaft torque. The 110 kW motor (711 N.m) was kept."],
+  ["Replacing the slip-ring starter by a drive reduces the harmonic content of the current drawn from the grid.", false, "The opposite: the drive has a diode rectifier input and injects harmonics. The slip-ring motor draws a sinusoidal current."]
+  ]},
+
+{ id:"q04", topic:"harm",
+  stem:"The ATV66 drive of chairlift 2 is connected at the resort.",
+  items:[
+  ["Its 6-pulse diode rectifier input current contains mainly harmonics of order 5, 7, 11 and 13 (orders 6k +/- 1).", true, "Characteristic harmonics of a 6-pulse bridge."],
+  ["Triplen harmonics (3, 9, 15) dominate its three-phase line current.", false, "They do not appear in the line currents of a balanced three-phase 6-pulse rectifier."],
+  ["A line inductance in front of the drive reduces the harmonic currents (for the C15N4, the 5th drops from about 70% to about 39%).", true, "The series choke smooths the rectifier current. It is the first step of the course method."],
+  ["The IEC 61000-3-4 current limits depend on Rcc = Ssc / Sapp: the stiffer the grid at the coupling point, the less harmonic current is accepted.", false, "The opposite: higher Rcc gives higher admissible percentages (e.g. I5: 10.7% at Rcc above 33, 30% at Rcc above 250)."],
+  ["The harmonic voltage at the coupling point is Vh = Ih x |Z(h)|, with Z(h) the grid impedance at the harmonic frequency.", true, "Used in the course slides. Z(h) grows with h for an inductive grid."],
+  ["Moving the coupling point to the MV side, behind a dedicated drive transformer, lowers the short-circuit ratio Rcc seen by the drive's emissions.", false, "It raises it: in the group calculation Rcc goes from about 60 (LV bus) to about 500 (20 kV node)."],
+  ["In the course method, the first step to comply with the standards is to add parallel passive filters.", false, "Order: (1) series inductance, (2) oversize the transformer (more Ssc), (3) parallel filters, and if still inadequate reconsider the coupling point."]
+  ]},
+
+{ id:"q05", topic:"harm",
+  stem:"Power quality limits and filtering.",
+  items:[
+  ["EN 50160 limits the total harmonic distortion of the supply voltage to 8%.", true, "THDv <= 8%. Individual limits: h5 6%, h7 5%, h11 3.5%, h13 3%."],
+  ["EN 50160 sets the individual limit of the 5th voltage harmonic at 3%.", false, "6% for h5; 3% is the h13 limit."],
+  ["A series choke in front of the rectifier increases the harmonic currents because it adds reactance.", false, "It reduces them: it smooths the pulsed current."],
+  ["A single-tuned shunt filter (R-L-C in series) has a very high impedance at its tuning frequency, which blocks that harmonic.", false, "At tuning, L and C cancel and only R is left: very low impedance, so the harmonic current is sunk locally instead of flowing into the grid."],
+  ["A 5th-harmonic filter is normally tuned slightly below 250 Hz (about h = 4.8).", true, "To stay safe against detuning (capacitor ageing, tolerances) and to keep the parallel resonance below the 5th."],
+  ["A shunt capacitor bank connected on a network with harmonic sources can create a parallel resonance with the network inductance and amplify harmonics.", true, "Classic risk of plain power factor correction capacitors."],
+  ["Harmonic voltage distortion at a coupling point only affects the customer that creates it.", false, "Every customer connected at that point sees the distorted voltage. That is why the limits apply at the PCC."]
+  ]},
+
+{ id:"q06", topic:"arch",
+  stem:"Network architecture: 63/20 kV source, 8 km of 20 kV overhead line to the village node, then 4 km to the resort.",
+  items:[
+  ["As described, the supply is radial: a fault on the 8 km line interrupts all the consumers downstream.", true, "No alternative path."],
+  ["A loop normally operated open at one point allows reconfiguration after a fault and improves availability.", true, "Open-loop (ring) architecture: tie switch closed after isolating the faulty section."],
+  ["Closing the loop permanently lowers the short-circuit current levels.", false, "Sources in parallel mean a lower impedance and a higher Isc, and protection discrimination gets harder."],
+  ["In a mountain area, underground MV cables are cheaper per km than overhead lines.", false, "They are less exposed to snow, wind and lightning, but cost more per km. Typical trade-off (the overhead line is sized for snow load)."],
+  ["Because the resort is fed from the village node, a fault at that node also de-energises the resort.", true, "Common point of failure of the radial arrangement."],
+  ["A second, dedicated feeder to the resort would raise its availability and also reduce the investment.", false, "It raises availability but increases the investment: that is the trade-off to evaluate (capitalised cost)."],
+  ["The thermal rating of the 150 mm2 Almelec line (about 315 A) is the limiting constraint for the village peak of 1.6 MW at 20 kV.", false, "I = 1610 kW / (sqrt3 x 20 kV x 0.95) is about 49 A, far below 315 A. Voltage quality and harmonics matter more."]
+  ]},
+
+{ id:"q07", topic:"arch",
+  stem:"Number and placement of MV/LV substations.",
+  items:[
+  ["Placing a MV/LV transformer near the load centre shortens the LV feeders and reduces voltage drop and losses.", true, "Short LV runs, smaller cables."],
+  ["Using more, smaller transformers always reduces the total investment.", false, "It shortens LV runs, but adds MV cells, transformers and no-load losses: a trade-off between LV cable cost and transformer cost."],
+  ["Putting the drive on its own transformer limits the harmonic voltage seen by the other consumers.", true, "The disturbing load is isolated; the PCC moves upstream where the grid is stiffer."],
+  ["The lift drive and the resort flats should share one LV transformer: there are no power quality consequences.", false, "The flats would see the harmonic voltage of the drive on the same LV bus."],
+  ["At the same uk, a larger kVA transformer gives a lower short-circuit current on the LV side.", false, "Isc = In / uk, and In is proportional to the rating: larger unit, higher Isc."],
+  ["In a Dyn11 transformer, the delta primary keeps the zero-sequence current of unbalanced LV loads out of the MV network.", true, "The delta winding provides a closed path for the zero-sequence current."]
+  ]},
+
+{ id:"q08", topic:"trafo",
+  stem:"20 kV / 400 V distribution transformers (France Transfo catalogue, 100 to 3150 kVA).",
+  items:[
+  ["They are Dyn11: delta on the 20 kV side, star with brought-out neutral on the 400 V side.", true, "Vector group stated in the catalogue."],
+  ["The rated short-circuit voltage uk is 4% up to 630 kVA and 6% for 800 to 2500 kVA.", true, "7% at 3150 kVA."],
+  ["With uk = 4%, a 250 kVA unit fed by a very strong grid gives about 9 kA on the 400 V side.", true, "In = 361 A, so Isc = 361 / 0.04 is about 9 kA."],
+  ["The no-load (iron) losses grow with the square of the load current.", false, "No-load losses are constant while the transformer is energised. It is the load (copper) losses that vary with I^2."],
+  ["The voltage drop at full load is the same for a power factor of 0.8 and a power factor of 1.", false, "For 400 kVA: 3.25% at pf 0.8 versus 1.22% at pf 1: the reactance counts."],
+  ["The off-circuit tapping switch can be operated while the transformer is on load to adjust the voltage.", false, "'Off-circuit' means de-energised only; it needs padlocking and isolation."],
+  ["The efficiency of any transformer is maximum at its rated load.", false, "It is maximum when load losses equal no-load losses, which usually happens well below rated load. Hence a very oversized transformer still runs at poor efficiency."]
+  ]},
+
+{ id:"q09", topic:"trafo",
+  stem:"Sizing the transformers of the ski resort (15 x 3 kVA flats, 2 x 12 kVA, dual 22 kW EV station, drive 100 kW, slip-ring lift 75 kW).",
+  items:[
+  ["The apparent power of the drive input for 100 kW at the shaft is about 125 kVA, not 100 kVA.", true, "Efficiencies and a total power factor below 1 (harmonics) raise the kVA."],
+  ["A lift drive running all day can be diversified with the same simultaneity coefficient (0.25 to 0.45) as the residential subscribers.", false, "The coefficient applies to many random subscribers. The lifts are close to full demand whenever they operate."],
+  ["A transformer feeding a drive should be checked for the extra heating due to harmonic currents.", true, "Harmonics increase copper and eddy losses: derating, or a K-rated unit."],
+  ["A 100 kVA and a 250 kVA transformer, both with uk = 4%, have the same short-circuit current on the LV side.", false, "Isc is proportional to kVA: about 3.6 kA versus 9 kA."],
+  ["A transformer larger than needed always improves the efficiency.", false, "Higher no-load losses and operation at low load: lower efficiency."],
+  ["The sizing case for the transformers is the winter peak, because both the heating and the lift demand peak in the cold season.", true, "Strong seasonality: size for the winter hour, accept low utilisation the rest of the year."]
+  ]},
+
+{ id:"q10", topic:"lines",
+  stem:"Short-circuit levels: source 63/20 kV with Ssc = 300 MVA, 8 km of Almelec 148 mm2 (R about 0.22 ohm/km, X about 0.3 ohm/km), resort 4 km further.",
+  items:[
+  ["The short-circuit current at the source 20 kV busbar is about 8.7 kA.", true, "Isc = 300 MVA / (sqrt3 x 20 kV) = 8.66 kA."],
+  ["The short-circuit power at the village node is lower than 300 MVA (about 100 MVA).", true, "The 8 km line adds about 1.8 + j2.4 ohm to the source reactance of 1.33 ohm: Z about 4.1 ohm, Ssc about 97 MVA."],
+  ["The short-circuit power at the resort node is higher than at the village node.", false, "4 km more line impedance: lower Ssc."],
+  ["During a fault, the running induction motors only absorb current and do not contribute to the short-circuit current.", false, "They feed the fault for a short time, of the order of 3 x their rated current (MV design guide)."],
+  ["The minimum short-circuit current (fault at the end of the feeder) is used to choose the breaking capacity of the circuit breaker.", false, "The maximum Isc sets the breaking capacity, thermal and dynamic withstand. The minimum Isc sets the protection thresholds."],
+  ["The reactance per km of an MV cable (about 0.1 to 0.15 ohm/km) is higher than that of an overhead line (about 0.3 ohm/km).", false, "Lower: conductors are closer together in a cable."],
+  ["The peak making current is about 2.5 x the rms short-circuit current at 50 Hz (IEC).", true, "It defines the making capacity of breakers and the electrodynamic withstand of busbars."]
+  ]},
+
+{ id:"q11", topic:"lines",
+  stem:"Selecting the lines and cables, and checking the voltage.",
+  items:[
+  ["A line or cable is checked on a thermal criterion (current below the admissible value) and on a voltage drop criterion.", true, "Both criteria are used in the study."],
+  ["The fundamental voltage drop is approximately R.I.cos(phi) + X.I.sin(phi).", true, "Formula of the course slides (phasor diagram)."],
+  ["At 1.6 MW, the voltage drop along the 8 km 20 kV line is about 10%.", false, "dV about (R.P + X.Q)/U = (1.8 x 1.6 + 2.4 x 0.5) / 20 = 0.2 kV, about 1% of 20 kV."],
+  ["A larger cross-section lowers R, hence the losses and the drop, but costs more.", true, "The economic section balances investment against the cost of losses."],
+  ["Joule losses in a line are proportional to the current.", false, "To the square of the current: R.I^2."],
+  ["For the same power, the current at 400 V is about 5 times the current at 20 kV.", false, "I = S / (sqrt3 U), so the ratio is 20 kV / 0.4 kV = 50. It is why MV is used to transport power."],
+  ["EN 50160 requires the LV voltage to stay within 230 V +/- 10% for 95% of the 10-minute mean values of a week.", true, "Amplitude requirement under load, together with the harmonic content."]
+  ]},
+
+{ id:"q12", topic:"sw",
+  stem:"MV switchgear functions at 20 kV.",
+  items:[
+  ["A disconnector isolates a section but cannot interrupt load current.", true, "Operate it only with no current flowing."],
+  ["A load-break switch can interrupt short-circuit currents like a circuit breaker.", false, "It interrupts normal load current only. Short-circuit duty goes to the circuit breaker or to a fuse."],
+  ["A circuit breaker can make, carry and break short-circuit currents, and is the device that protects when driven by relays.", true, "Rated breaking and making currents."],
+  ["A fuse protects against short-circuits, can be reset after operation and provides isolation.", false, "It works once (to be replaced) and does not isolate."],
+  ["A contactor is designed for frequent switching (motor feeders) but cannot break short-circuits on its own.", true, "Needs a fuse or breaker in series for fault protection."],
+  ["A fixed circuit breaker, when open, provides isolation, so a disconnector is not needed upstream.", false, "A fixed breaker does not isolate. Only a withdrawn (withdrawable) breaker or a disconnector gives isolation."],
+  ["An earthing switch is closed on a de-energised section for maintenance and must withstand the short-circuit current if closed on a live section by mistake.", true, "Earthing disconnectors have a short-circuit making capacity."]
+  ]},
+
+{ id:"q13", topic:"sw",
+  stem:"Ratings and instrument transformers.",
+  items:[
+  ["For a 20 kV network, the equipment is rated 24 kV, with 125 kV peak impulse and 50 kV (1 min, 50 Hz) withstand.", true, "Standard IEC insulation levels. The rated voltage is always above the operating voltage."],
+  ["The operating current of a 250 kVA transformer feeder at 20 kV is about 72 A.", false, "I = 250 / (sqrt3 x 20) = 7.2 A. (On the 400 V side it is about 361 A.)"],
+  ["The secondary of a current transformer can safely be left open-circuit when no meter is connected.", false, "Never leave a CT open: dangerous overvoltages appear."],
+  ["The secondary of a voltage transformer may be left open but must never be short-circuited.", true, "Opposite of the CT rule."],
+  ["A 100/5 CT is suitable for a 45 A motor protected by a relay with a setting range of 0.6 to 1.2 x the CT rating.", false, "The range is 60 to 120 A, so 45 A cannot be set. A 75/5 CT is suitable."],
+  ["Above 1000 m, the insulation level of air-insulated switchgear must be derated.", true, "About 1.25% of the withstand voltage per 100 m above 1000 m. The resort is at 1250 m."],
+  ["The rated primary current of a CT should be chosen below the operating current, to improve its accuracy.", false, "It must be at least the operating current (and not above about 1.5 times for metering or protection)."]
+  ]},
+
+{ id:"q14", topic:"sw",
+  stem:"Protection of the MV feeders and of the transformers.",
+  items:[
+  ["Selectivity means that all the breakers upstream of a fault open together, to be safe.", false, "Selectivity means only the device closest to the fault (upstream of it) opens, so the rest of the network stays supplied."],
+  ["The overcurrent threshold should be set above the maximum short-circuit current so that the relay never trips on inrush.", false, "It must stay below the minimum Isc (end of the feeder) or the fault would not be seen, and above load and inrush currents."],
+  ["On long impedant feeders (8 km + 4 km) the minimum short-circuit current is low, so the setting has to be chosen carefully.", true, "Little margin between the load current and the minimum Isc."],
+  ["A transformer inrush current can be several times its rated current and must not trip the protection.", true, "Typically 8 to 12 x In for a short time."],
+  ["Automatic reclosing (O - 0.3 s - CO - 3 min - CO) is appropriate on overhead lines, where most faults are transient.", true, "Lightning, branches, snow shedding; the 'quick 1' operating sequence in the guide."],
+  ["Automatic reclosing is just as relevant on underground cables, because their faults are also mostly transient.", false, "Cable insulation faults are permanent: reclosing onto them causes more damage."],
+  ["A motor feeder only needs a short-circuit protection: overloads are covered by the same device.", false, "A thermal overload protection is also required: short-circuit protection alone does not protect against slow overloads."]
+  ]},
+
+{ id:"q15", topic:"eco",
+  stem:"Capitalised cost of the resort connection over 20 years at 8%.",
+  items:[
+  ["The capitalised cost is the investment plus the discounted yearly costs (losses, maintenance).", true, "Each future cost is divided by (1 + a)^t."],
+  ["The present value of a constant yearly cost over 20 years at 8% is about 20 times that yearly cost.", false, "Discounting gives (1 - 1.08^-20) / 0.08 = 9.82, about half."],
+  ["A higher discount rate favours the solution with the higher initial investment and lower running costs.", false, "The opposite: future running costs weigh less, so the low-investment solution gains."],
+  ["Joule losses must be valued with the load profile (they follow I^2), not only with the peak current.", true, "Peak-only overestimates; the average of I^2 over the year is what counts."],
+  ["The cheapest conductor is the smallest cross-section that satisfies the thermal criterion.", false, "The economic section can be larger: more copper or aluminium lowers the losses (Kelvin's law)."],
+  ["The discount rate and the inflation rate are the same thing.", false, "The discount rate reflects the time value of money / cost of capital; it is not the inflation rate."],
+  ["The annualised investment is CAPEX x CRF with CRF = a / (1 - (1+a)^-n), about 0.102 for 8% and 20 years.", true, "Equivalent annual cost."]
+  ]},
+
+{ id:"q16", topic:"eco",
+  stem:"Eco-district and local generation.",
+  items:[
+  ["The kWh above the EDF subscription are billed at a very high price, so the subscription is chosen to avoid exceeding it.", true, "Stated in the brief; local generation can help shave the peaks."],
+  ["PV production is highest in winter, when the village peak occurs.", false, "The PV yield is lowest in winter, and the heating peak mostly occurs in the evening/night."],
+  ["The monthly output of the PV is more regular over the year than that of the run-of-river hydro.", false, "The river flow only varies between 0.71 and 1.10 m3/s, while PV is strongly seasonal."],
+  ["The eco-district peak of about 62 kW over 174 kVA subscribed gives a simultaneity coefficient of about 0.36.", true, "5 x 6 + 12 x 9 + 12 x 3 = 174 kVA; 62.2 / 174 = 0.36."],
+  ["For the same flow, a head of 342 m gives about 1.5 times the power of a head of 219 m (neglecting the penstock differences).", true, "P = rho g Q H eta is proportional to H: 21 kW versus 33 kW."],
+  ["The break-even distance for the grid extension gets shorter when the stand-alone solution is more expensive.", false, "The more costly the stand-alone option, the longer the line it is worth building."],
+  ["A stand-alone eco-district with PV only and no storage can supply the winter evening heating demand.", false, "No sun at the evening peak: storage or another source (hydro, biogas, generator) is needed."]
+  ]}
+];
+
+// ---------------------------------------------------------------------------
+// State, persistence
+// ---------------------------------------------------------------------------
+var STORE_KEY = "village_mcq_v1";
+var state = { pen: 0.5, topic: "all", order: DATA.map(function(q){return q.id;}), ans: {}, checked: {} };
+
+function load(){
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return;
+    var s = JSON.parse(raw);
+    if (s && typeof s === "object") {
+      state.pen = typeof s.pen === "number" ? s.pen : state.pen;
+      state.ans = s.ans || {};
+      state.checked = s.checked || {};
+      if (Array.isArray(s.order) && s.order.length === DATA.length) state.order = s.order;
+    }
+  } catch (e) {}
+}
+function save(){
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({pen:state.pen, ans:state.ans, checked:state.checked, order:state.order})); } catch (e) {}
+}
+
+function byId(id){ for (var i=0;i<DATA.length;i++) if (DATA[i].id===id) return DATA[i]; return null; }
+
+// ---------------------------------------------------------------------------
+// Scoring
+// ---------------------------------------------------------------------------
+function qScore(q){
+  var a = state.ans[q.id] || [];
+  var pts = 0, right = 0, wrong = 0, blank = 0;
+  q.items.forEach(function(it, i){
+    var v = a[i];
+    if (v === null || v === undefined) { blank++; }
+    else if (v === it[1]) { pts += 1; right++; }
+    else { pts -= state.pen; wrong++; }
+  });
+  return {pts:pts, right:right, wrong:wrong, blank:blank, n:q.items.length};
+}
+function fmt(x){ return (Math.round(x*100)/100).toString().replace("-","−"); }
+
+function renderScore(){
+  var pts=0, max=0, right=0, wrong=0, blank=0, nq=0;
+  var byTopic = {};
+  DATA.forEach(function(q){
+    if (!state.checked[q.id]) return;
+    var s = qScore(q);
+    nq++; pts += s.pts; max += s.n; right += s.right; wrong += s.wrong; blank += s.blank;
+    var t = byTopic[q.topic] || (byTopic[q.topic] = {pts:0,max:0,right:0,wrong:0,blank:0});
+    t.pts += s.pts; t.max += s.n; t.right += s.right; t.wrong += s.wrong; t.blank += s.blank;
+  });
+  var el = document.getElementById("score");
+  el.innerHTML = "<span>Checked: <b>"+nq+"</b> / "+DATA.length+"</span>" +
+    "<span>Score: <b>"+fmt(pts)+"</b> / "+max+"</span>" +
+    "<span>Right <b>"+right+"</b></span><span>Wrong <b>"+wrong+"</b></span><span>Blank <b>"+blank+"</b></span>";
+
+  var sec = document.getElementById("summary");
+  if (nq === 0) { sec.hidden = true; return; }
+  sec.hidden = false;
+  var rows = "<tr><th>Topic</th><th class='n'>Right</th><th class='n'>Wrong</th><th class='n'>Blank</th><th class='n'>Score</th></tr>";
+  var worst = null, worstRatio = 2;
+  Object.keys(byTopic).forEach(function(k){
+    var t = byTopic[k], ratio = t.pts / t.max;
+    if (ratio < worstRatio) { worstRatio = ratio; worst = k; }
+  });
+  Object.keys(byTopic).forEach(function(k){
+    var t = byTopic[k];
+    rows += "<tr><td"+(k===worst && nq>1?" class='weak'":"")+">"+TOPICS[k]+"</td><td class='n'>"+t.right+"</td><td class='n'>"+t.wrong+"</td><td class='n'>"+t.blank+"</td><td class='n'>"+fmt(t.pts)+" / "+t.max+"</td></tr>";
+  });
+  document.getElementById("stbl").innerHTML = rows;
+  document.getElementById("shint").textContent = nq>1 && worst ? "Weakest topic so far: " + TOPICS[worst] + "." : "";
+}
+
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+function el(tag, cls, html){ var e=document.createElement(tag); if(cls) e.className=cls; if(html!==undefined) e.innerHTML=html; return e; }
+
+function renderCard(q, num){
+  var card = el("section","card");
+  card.id = q.id;
+  card.appendChild(el("span","tag",TOPICS[q.topic]));
+  card.appendChild(el("p","stem",(num)+". "+q.stem));
+  var checked = !!state.checked[q.id];
+  var a = state.ans[q.id] || (state.ans[q.id] = q.items.map(function(){return null;}));
+
+  q.items.forEach(function(it, i){
+    var row = el("div","row");
+    var yn = el("div","yn");
+    ["Yes","No"].forEach(function(label){
+      var val = (label === "Yes");
+      var b = el("button","",label);
+      b.type = "button";
+      b.setAttribute("aria-pressed", a[i] === val ? "true" : "false");
+      b.disabled = checked;
+      b.addEventListener("click", function(){
+        a[i] = (a[i] === val) ? null : val;
+        save();
+        var pair = yn.querySelectorAll("button");
+        pair[0].setAttribute("aria-pressed", a[i] === true ? "true":"false");
+        pair[1].setAttribute("aria-pressed", a[i] === false ? "true":"false");
+      });
+      yn.appendChild(b);
+    });
+    row.appendChild(yn);
+    row.appendChild(el("div","txt","<span class='lbl'>"+String.fromCharCode(97+i)+")</span>"+it[0]));
+    if (checked) {
+      var v = a[i], cls, head;
+      var truth = it[1] ? "Yes" : "No";
+      if (v === null || v === undefined) { cls="blank"; head="Left blank (0). Correct answer: "+truth; }
+      else if (v === it[1]) { cls="ok"; head="Correct: "+truth+" (+1)"; }
+      else { cls="ko"; head="Wrong. Correct answer: "+truth+" ("+fmt(-state.pen)+")"; }
+      row.appendChild(el("div","res "+cls,"<strong>"+head+"</strong>"+it[2]));
+    }
+    card.appendChild(row);
+  });
+
+  var foot = el("div","foot");
+  if (!checked) {
+    var chk = el("button","btn primary","Check answers");
+    chk.type = "button";
+    chk.addEventListener("click", function(){ state.checked[q.id] = true; save(); render(q.id); });
+    foot.appendChild(chk);
+  } else {
+    var s = qScore(q);
+    foot.appendChild(el("span","qscore","This question: "+fmt(s.pts)+" / "+s.n));
+    var again = el("button","btn","Retry this question");
+    again.type = "button";
+    again.addEventListener("click", function(){
+      delete state.checked[q.id]; state.ans[q.id] = q.items.map(function(){return null;}); save(); render(q.id);
+    });
+    foot.appendChild(again);
+  }
+  card.appendChild(foot);
+  return card;
+}
+
+function render(scrollTo){
+  var list = document.getElementById("list");
+  list.innerHTML = "";
+  var n = 0;
+  state.order.forEach(function(id){
+    var q = byId(id);
+    if (!q) return;
+    if (state.topic !== "all" && q.topic !== state.topic) return;
+    n++;
+    list.appendChild(renderCard(q, n));
+  });
+  if (n === 0) list.appendChild(el("p","hint","No question for this topic."));
+  renderScore();
+  if (scrollTo) { var t = document.getElementById(scrollTo); if (t && t.scrollIntoView) t.scrollIntoView({block:"nearest"}); }
+}
+
+// ---------------------------------------------------------------------------
+// Controls
+// ---------------------------------------------------------------------------
+(function init(){
+  load();
+  var topicSel = document.getElementById("topic");
+  topicSel.appendChild(new Option("All topics","all"));
+  Object.keys(TOPICS).forEach(function(k){ topicSel.appendChild(new Option(TOPICS[k],k)); });
+  topicSel.addEventListener("change", function(){ state.topic = topicSel.value; render(); });
+
+  var pen = document.getElementById("pen");
+  pen.value = String(state.pen);
+  if (pen.value !== String(state.pen)) { state.pen = 0.5; pen.value = "0.5"; }
+  pen.addEventListener("change", function(){ state.pen = parseFloat(pen.value); save(); render(); });
+
+  document.getElementById("shuffle").addEventListener("click", function(){
+    var o = state.order.slice();
+    for (var i=o.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=o[i]; o[i]=o[j]; o[j]=t; }
+    state.order = o; save(); render();
+  });
+  document.getElementById("reset").addEventListener("click", function(){
+    if (!confirm("Clear all answers and results?")) return;
+    state.ans = {}; state.checked = {}; save(); render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
